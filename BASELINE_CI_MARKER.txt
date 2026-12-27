@@ -1,0 +1,4 @@
+Inert marker. Added only to trigger a baseline CI run on otherwise
+unmodified trunk (source tree identical to ad788f2). No existing source
+or test file is changed, so build and test behaviour match unmodified
+trunk. Used solely for the R12 restart/slot regression comparison.
