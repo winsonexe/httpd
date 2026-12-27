@@ -142,7 +142,8 @@ jobs:
               APU_CONFIG="--with-crypto"
               NO_TEST_FRAMEWORK=1
               TEST_PYTEST=1
-              TEST_MD=1
+              STRESS_TEST=1
+              PYTEST_ARGS=test_build.py modules/core/test_002_restarts.py modules/core/test_008_restart.py
           # -------------------------------------------------------------------------
           # As above, on a 64-bit ARM runner.
           - name: Python pytest test suites, 64-bit ARM
