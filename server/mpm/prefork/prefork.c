@@ -812,7 +812,7 @@ static void startup_children(int number_to_start)
     int i;
 
     for (i = 0; number_to_start && i < ap_daemons_limit; ++i) {
-        if (ap_scoreboard_image->servers[i][0].status != SERVER_DEAD) {
+        if (MPM_CHILD_PID(i) != 0) {
             continue;
         }
         if (make_child(ap_server_conf, i) < 0) {
@@ -846,7 +846,7 @@ static void perform_idle_server_maintenance(apr_pool_t *p)
             break;
         ws = &ap_scoreboard_image->servers[i][0];
         status = ws->status;
-        if (status == SERVER_DEAD) {
+        if (MPM_CHILD_PID(i) == 0) {
             /* try to keep children numbers as low as possible */
             if (free_length < retained->idle_spawn_rate) {
                 free_slots[free_length] = i;
@@ -958,7 +958,7 @@ static int prefork_run(apr_pool_t *_pconf, apr_pool_t *plog, server_rec *s)
              * file-based (no shared memory)
              */
             for (i = 0; i < ap_daemons_limit; ++i) {
-                if (ap_scoreboard_image->servers[i][0].status != SERVER_DEAD) {
+                if (MPM_CHILD_PID(i) != 0) {
                     ap_scoreboard_image->servers[i][0].status = SERVER_GRACEFUL;
                     /* Ask each child to close its listeners.
                      *
@@ -1235,7 +1235,7 @@ static int prefork_run(apr_pool_t *_pconf, apr_pool_t *plog, server_rec *s)
         /* Send SIGUSR1 to the active children */
         active_children = 0;
         for (i = 0; i < ap_daemons_limit; ++i) {
-            if (ap_scoreboard_image->servers[i][0].status != SERVER_DEAD) {
+            if (MPM_CHILD_PID(i) != 0) {
                 /* Ask each child to close its listeners. */
                 ap_mpm_safe_kill(MPM_CHILD_PID(i), AP_SIG_GRACEFUL);
                 active_children++;
