@@ -134,7 +134,7 @@ typedef struct prefork_retained_data {
 } prefork_retained_data;
 static prefork_retained_data *retained;
 
-#define MPM_CHILD_PID(i) (ap_scoreboard_image->parent[i].pid)
+#define MPM_CHILD_PID(i) ap_mpm_get_child_pid(i, NULL)
 
 /* one_process --- debugging mode variable; can be set from the command line
  * with the -X flag.  If set, this gets you the child_main loop running
@@ -202,10 +202,8 @@ static void prefork_note_child_killed(int childnum, pid_t pid,
                                       ap_generation_t gen)
 {
     AP_DEBUG_ASSERT(childnum != -1); /* no scoreboard squatting with this MPM */
-    ap_run_child_status(ap_server_conf,
-                        ap_scoreboard_image->parent[childnum].pid,
-                        ap_scoreboard_image->parent[childnum].generation,
-                        childnum, MPM_CHILD_EXITED);
+    pid = ap_mpm_get_child_pid(childnum, &gen);
+    ap_run_child_status(ap_server_conf, pid, gen, childnum, MPM_CHILD_EXITED);
     ap_scoreboard_image->parent[childnum].pid = 0;
     ap_mpm_clear_child_pid(childnum);
 }
@@ -964,13 +962,12 @@ static int prefork_run(apr_pool_t *_pconf, apr_pool_t *plog, server_rec *s)
                     ap_scoreboard_image->servers[i][0].status = SERVER_GRACEFUL;
                     /* Ask each child to close its listeners.
                      *
-                     * NOTE: we use the scoreboard, because if we send SIGUSR1
+                     * NOTE: we signal each child, because if we send SIGUSR1
                      * to every process in the group, this may include CGI's,
                      * piped loggers, etc. They almost certainly won't handle
                      * it gracefully.
                      */
-                    ap_mpm_safe_kill(ap_scoreboard_image->parent[i].pid,
-                                     AP_SIG_GRACEFUL);
+                    ap_mpm_safe_kill(MPM_CHILD_PID(i), AP_SIG_GRACEFUL);
                 }
             }
         }
