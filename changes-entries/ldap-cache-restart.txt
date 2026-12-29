@@ -1,0 +1,4 @@
+  *) mod_ldap: Destroy the shared memory cache as a whole on restart,
+     instead of releasing its entries one by one while children of the
+     previous generation may still be using them.
+     [Wun Siang Jhong]
