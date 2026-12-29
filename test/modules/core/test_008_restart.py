@@ -443,8 +443,8 @@ class TestGracefulBusy:
             while time.monotonic() < deadline:
                 os.kill(old, 0)
                 time.sleep(0.1)
-        # "long lost child came home": reaped without having been known
-        assert 'AH00488' not in _log_since(env, pos)
         r = env.curl_get(env.mkurl("http", "test1", "/"),
                          options=['--max-time', '10'])
         assert r.exit_code == 0 and r.response['status'] == 200
+        # "long lost child came home": reaped without having been known
+        assert 'AH00291' not in _log_since(env, pos)
