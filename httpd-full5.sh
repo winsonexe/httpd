@@ -61,8 +61,8 @@ conf() { # conf <tree> <environment> <configure arguments>
 ( cd $W/work/f-new && cat server/mpm_unix.c server/mpm/*/*.c include/mpm_common.h | sha256sum; cd ../$NEWTREE && cat server/mpm_unix.c server/mpm/*/*.c include/mpm_common.h | sha256sum )
 
 say "== 1. STRESS_TEST=1"
-R="test_build.py modules/core/test_002_restarts.py modules/core/test_008_restart.py"
-for m in event worker prefork motorz; do for t in f-trunk f-base $NEWTREE; do suite s-$m-$t box $t $m 1200 STRESS_TEST=1 "$R"; done; done
+RT="test_build.py modules/core/test_002_restarts.py modules/core/test_008_restart.py"
+for m in event worker prefork motorz; do for t in f-trunk f-base $NEWTREE; do suite s-$m-$t box $t $m 1200 STRESS_TEST=1 "$RT"; done; done
 
 say "== 2. pytest_suite and core, heartbeats sent to 127.0.0.1"
 H=$W/work/$NEWTREE/test/pytest_suite/t/conf/extra.conf.in
