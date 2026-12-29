@@ -382,6 +382,8 @@ class TestGracefulBusy:
     """The parent does not lose track of a child still busy with a request
     after a graceful stop or restart."""
 
+    BIG = 16 * 1024 * 1024
+
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
     def _class_scope(cls, env):
@@ -402,26 +404,30 @@ class TestGracefulBusy:
         conf.add_vhost_test1()
         conf.install()
         env.httpd_error_log.add_ignored_lognos(['AH01239', 'AH01243'])
+        # a large file the server cannot write at once; sparse
+        big = os.path.join(env.server_docs_dir, 'test1', 'big.bin')
+        with open(big, 'wb') as fd:
+            fd.truncate(cls.BIG)
+        yield
+        os.unlink(big)
 
     @pytest.fixture(autouse=True)
     def _serving(self, env):
         assert env.apache_restart() == 0
 
-    def finish(self, sock, when):
-        """Complete a partial_request(), which has to be answered."""
-        sock.sendall(b"Connection: close\r\n\r\n")
-        first = sock.recv(1024)
-        assert first.startswith(b"HTTP/1.1 200"), f"bad response {when}: {first!r}"
-
     def test_core_008_08_graceful_stop(self, env):
         proc = env.instance.proc
         with _Sockets(env) as c:
-            s = c.partial_request()
-            time.sleep(1)       # for the server to be on it
+            # not a partial_request(): mpm_prefork gives up on reading it
+            s = c.slow_reader()
             proc.send_signal(signal.SIGWINCH)
             time.sleep(3)       # the parent looks once per second
             assert proc.poll() is None, "the parent did not wait"
-            self.finish(s, "during a graceful stop")
+            left = self.BIG - 1024      # what is left at least
+            while left > 0:
+                data = s.recv(65536)
+                assert data, f"response cut, {left} bytes missing"
+                left -= len(data)
         assert proc.wait(timeout=20) == 0
 
     def test_core_008_09_worker_slot_takeover(self, env):
@@ -437,7 +443,9 @@ class TestGracefulBusy:
             assert env.httpd_error_log.wait_for(taken, pos, timeout=10)
             old = int(taken.search(_log_since(env, pos)).group(2))
             os.kill(old, 0)     # still there
-            self.finish(s, "from the old child")
+            s.sendall(b"Connection: close\r\n\r\n")
+            first = s.recv(1024)
+            assert first.startswith(b"HTTP/1.1 200"), f"bad response: {first!r}"
         deadline = time.monotonic() + 10
         with pytest.raises(ProcessLookupError):
             while time.monotonic() < deadline:
