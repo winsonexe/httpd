@@ -1,3 +1,4 @@
+import http.client
 import os
 import re
 import signal
@@ -419,15 +420,17 @@ class TestGracefulBusy:
         proc = env.instance.proc
         with _Sockets(env) as c:
             # not a partial_request(): mpm_prefork gives up on reading it
-            s = c.slow_reader()
+            s = c.connect(rcvbuf=4096)
+            s.sendall(f"GET /big.bin HTTP/1.1\r\nHost: {c.host}\r\n\r\n".encode())
+            r = http.client.HTTPResponse(s, method="GET")
+            r.begin()
+            assert r.status == 200
+            assert r.length == self.BIG
             proc.send_signal(signal.SIGWINCH)
             time.sleep(3)       # the parent looks once per second
             assert proc.poll() is None, "the parent did not wait"
-            left = self.BIG - 1024      # what is left at least
-            while left > 0:
-                data = s.recv(65536)
-                assert data, f"response cut, {left} bytes missing"
-                left -= len(data)
+            # raises IncompleteRead if the response was cut
+            assert len(r.read()) == self.BIG
         assert proc.wait(timeout=20) == 0
 
     def test_core_008_09_worker_slot_takeover(self, env):
@@ -442,7 +445,11 @@ class TestGracefulBusy:
             assert env.apache_reload() == 0
             assert env.httpd_error_log.wait_for(taken, pos, timeout=10)
             old = int(taken.search(_log_since(env, pos)).group(2))
-            os.kill(old, 0)     # still there
+            # the new child serves while the old one is still there
+            r = env.curl_get(env.mkurl("http", "test1", "/"),
+                             options=['--max-time', '5'])
+            assert r.exit_code == 0 and r.response['status'] == 200
+            os.kill(old, 0)
             s.sendall(b"Connection: close\r\n\r\n")
             first = s.recv(1024)
             assert first.startswith(b"HTTP/1.1 200"), f"bad response: {first!r}"
