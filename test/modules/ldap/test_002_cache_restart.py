@@ -31,7 +31,11 @@ class TestLdapCacheRestart:
                 Require valid-user
             </Location>""" for name in ("a", "b"))
         conf = HttpdConf(env, extras={
-            f"test1.{env.http_tld}": locations,
+            # With mpm_prefork the signal of a graceful restart interrupts
+            # mod_reqtimeout, which then gives up on the rest of a request.
+            f"test1.{env.http_tld}": f"""
+            RequestReadTimeout header=0 body=0
+            {locations}""",
         })
         conf.add_vhost_test1()
         conf.install()
@@ -55,9 +59,6 @@ class TestLdapCacheRestart:
     # A cache which is already in use has to survive for the child which
     # finishes a request across a graceful restart.
     def test_ldap_002_01_graceful_restart(self, env):
-        if env.mpm_module == 'mpm_prefork':
-            pytest.skip("a child of mpm_prefork gives up on a request it is "
-                        "still reading")
         assert b" 500 " in self._finish(self._begin(env, "a"))
         known, new = self._begin(env, "a"), self._begin(env, "b")
         assert env.apache_reload() == 0
