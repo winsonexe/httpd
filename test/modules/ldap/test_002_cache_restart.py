@@ -55,6 +55,9 @@ class TestLdapCacheRestart:
     # A cache which is already in use has to survive for the child which
     # finishes a request across a graceful restart.
     def test_ldap_002_01_graceful_restart(self, env):
+        if env.mpm_module == 'mpm_prefork':
+            pytest.skip("a child of mpm_prefork gives up on a request it is "
+                        "still reading")
         assert b" 500 " in self._finish(self._begin(env, "a"))
         known, new = self._begin(env, "a"), self._begin(env, "b")
         assert env.apache_reload() == 0
