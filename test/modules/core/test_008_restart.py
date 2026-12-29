@@ -401,7 +401,11 @@ class TestGracefulBusy:
             MaxRequestWorkers       4
             LogLevel mpm_worker:debug
         </IfModule>
-        """})
+        """,
+            # the template's header=10 could cut the partial request on a
+            # slow machine
+            f"test1.{env.http_tld}": "RequestReadTimeout header=60 body=60",
+        })
         conf.add_vhost_test1()
         conf.install()
         env.httpd_error_log.add_ignored_lognos(['AH01239', 'AH01243'])

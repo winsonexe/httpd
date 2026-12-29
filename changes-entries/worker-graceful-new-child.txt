@@ -1,3 +1,3 @@
-  *) worker MPM: Start new child processes right after a graceful restart when
-     ServerLimit is reached, rather than sometimes only once the requests of
-     the old ones are done.  [Wun Siang Jhong]
+  *) worker MPM: On a graceful restart with no free slot, start a new child
+     over an old one as soon as its idle threads are gone, rather than
+     sometimes only once one of its requests is done.  [Wun Siang Jhong]
